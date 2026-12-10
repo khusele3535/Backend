@@ -25,3 +25,9 @@ export const authorListQuerySchema = z.object({
 
   q: z.string().optional(),
 }).passthrough();
+
+// TypeScript types — Lab 13
+export type CreateAuthor = z.infer<typeof createAuthorSchema>;
+export type UpdateAuthor = z.infer<typeof updateAuthorSchema>;
+export type CreateAuthorBook = z.infer<typeof createAuthorBookSchema>;
+export type AuthorListQuery = z.infer<typeof authorListQuerySchema>;
