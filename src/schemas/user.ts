@@ -8,3 +8,6 @@ export const createUserSchema = z.object({
     invalid_type_error: "Нэр текст байх ёстой",
   }).trim().min(1, "Нэр хоосон байна"),
 }).strict();
+
+// TypeScript types — Lab 13
+export type CreateUser = z.infer<typeof createUserSchema>;

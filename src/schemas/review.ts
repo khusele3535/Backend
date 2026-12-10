@@ -14,3 +14,7 @@ export const createReviewSchema = z.object({
 
 export const updateReviewSchema =
   createReviewSchema.partial();
+
+// TypeScript types — Lab 13
+export type CreateReview = z.infer<typeof createReviewSchema>;
+export type UpdateReview = z.infer<typeof updateReviewSchema>;
