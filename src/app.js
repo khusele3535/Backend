@@ -4,6 +4,7 @@ import express from "express";
 import booksRouter from "./routes/books.router.js";
 import usersRouter from "./routes/users.router.js";
 import authorsRouter from "./routes/authors.router.js";
+import reviewsRouter from "./routes/reviews.router.js";
 
 // Seminar 11
 import swaggerUi from "swagger-ui-express";
@@ -25,6 +26,9 @@ app.use("/docs", swaggerUi.serve, swaggerUi.setup(spec));
 app.use("/books", booksRouter);
 app.use("/users", usersRouter);
 app.use("/authors", authorsRouter);
+
+// Seminar 12 - Review validation
+app.use("/reviews", reviewsRouter);
 
 app.get("/", (req, res) => {
   res.json({
