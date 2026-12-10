@@ -1,20 +1,9 @@
 
 import { prisma } from "../db.js";
 
-//- Pagination
+// Pagination
 function getPaging(query) {
-  const rawPage = Number(query.page);
-  const rawLimit = Number(query.limit);
-
-  const page =
-    Number.isSafeInteger(rawPage) && rawPage > 0
-      ? rawPage
-      : 1;
-
-  const limit =
-    Number.isSafeInteger(rawLimit) && rawLimit > 0
-      ? Math.min(50, rawLimit)
-      : 10;
+  const { page, limit } = query;
 
   return {
     page,
@@ -26,12 +15,13 @@ function getPaging(query) {
 // GET /authors
 export async function getAuthors(req, res) {
   try {
-    const { page, limit, skip } = getPaging(req.query);
+    const { page, limit, skip } = getPaging(req.valid.query);
+    const { q } = req.valid.query;
 
-    const where = req.query.q
+    const where = q
       ? {
           name: {
-            contains: req.query.q,
+            contains: q,
             mode: "insensitive",
           },
         }
@@ -40,17 +30,23 @@ export async function getAuthors(req, res) {
     const [authors, total] = await Promise.all([
       prisma.author.findMany({
         where,
-        orderBy: { id: "asc" },
         skip,
         take: limit,
+        orderBy: {
+          id: "asc",
+        },
         include: {
           _count: {
-            select: { books: true },
+            select: {
+              books: true,
+            },
           },
         },
       }),
 
-      prisma.author.count({ where }),
+      prisma.author.count({
+        where,
+      }),
     ]);
 
     const pages = Math.ceil(total / limit);
@@ -73,7 +69,7 @@ export async function getAuthors(req, res) {
       },
     });
   } catch (error) {
-    console.error("GET AUTHORS ERROR:", error);
+    console.error(error);
 
     res.status(500).json({
       message: "Серверийн алдаа гарлаа",
@@ -82,96 +78,118 @@ export async function getAuthors(req, res) {
 }
 
 // GET /authors/:id
-export const getAuthor = async (req, res) => {
-  try {
-    const id = Number(req.params.id);
+export async function getAuthor(req, res) {
+  const { id } = req.valid.params;
 
+  try {
     const author = await prisma.author.findUnique({
       where: { id },
-      include: { books: true },
+      include: {
+        books: true,
+      },
     });
 
     if (!author) {
       return res.status(404).json({
-        message: "Author not found",
+        message: "Зохиолч олдсонгүй",
       });
     }
 
     res.json(author);
   } catch (error) {
     res.status(500).json({
-      message: "Server error",
+      message: "Серверийн алдаа гарлаа",
     });
   }
-};
+}
 
 // POST /authors
-export const createAuthor = async (req, res) => {
+export async function createAuthor(req, res) {
   try {
-    const { name, email } = req.body;
-
-    if (!name || !email) {
-      return res.status(400).json({
-        message: "Name and email are required",
-      });
-    }
-
     const author = await prisma.author.create({
-      data: { name, email },
+      data: req.valid.body,
     });
 
     res.status(201).json(author);
   } catch (error) {
     if (error.code === "P2002") {
       return res.status(409).json({
-        message: "Email already exists",
+        message: "И-мэйл бүртгэлтэй байна",
       });
     }
 
     res.status(500).json({
-      message: "Server error",
+      message: "Зохиолч нэмэхэд алдаа гарлаа",
     });
   }
-};
+}
+
+// PATCH /authors/:id
+export async function updateAuthor(req, res) {
+  const { id } = req.valid.params;
+
+  try {
+    const author = await prisma.author.update({
+      where: { id },
+      data: req.valid.body,
+    });
+
+    res.json(author);
+  } catch (error) {
+    if (error.code === "P2025") {
+      return res.status(404).json({
+        message: "Зохиолч олдсонгүй",
+      });
+    }
+
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        message: "И-мэйл бүртгэлтэй байна",
+      });
+    }
+
+    res.status(500).json({
+      message: "Зохиолч шинэчлэхэд алдаа гарлаа",
+    });
+  }
+}
 
 // GET /authors/:id/books
-export const getAuthorBooks = async (req, res) => {
-  try {
-    const id = Number(req.params.id);
+export async function getAuthorBooks(req, res) {
+  const { id } = req.valid.params;
 
+  try {
     const author = await prisma.author.findUnique({
       where: { id },
-      include: { books: true },
+      include: {
+        books: true,
+      },
     });
 
     if (!author) {
       return res.status(404).json({
-        message: "Author not found",
+        message: "Зохиолч олдсонгүй",
       });
     }
 
     res.json(author.books);
   } catch (error) {
     res.status(500).json({
-      message: "Server error",
+      message: "Номын жагсаалт авахад алдаа гарлаа",
     });
   }
-};
+}
 
 // POST /authors/:id/books
-export const createAuthorBook = async (req, res) => {
-  const authorId = Number(req.params.id);
-  const { title, price } = req.body;
-
-  if (!title || typeof price !== "number") {
-    return res.status(400).json({
-      message: "Мэдээлэл дутуу",
-    });
-  }
+export async function createAuthorBook(req, res) {
+  const { id: authorId } = req.valid.params;
 
   try {
     const book = await prisma.book.create({
-      data: { title, price, authorId },
+      data: {
+        ...req.valid.body,
+        authorId,
+      },
     });
 
     res.status(201).json(book);
@@ -179,23 +197,26 @@ export const createAuthorBook = async (req, res) => {
     if (error.code === "P2003") {
       return res.status(400).json({
         message: "Зохиолч олдсонгүй",
+        field: "authorId",
       });
     }
 
     res.status(500).json({
-      message: "Серверийн алдаа",
+      message: "Ном нэмэхэд алдаа гарлаа",
     });
   }
-};
+}
 
 // DELETE /authors/:id
-export const deleteAuthor = async (req, res) => {
-  const id = Number(req.params.id);
+export async function deleteAuthor(req, res) {
+  const { id } = req.valid.params;
 
   try {
     const author = await prisma.author.findUnique({
       where: { id },
-      include: { books: true },
+      include: {
+        books: true,
+      },
     });
 
     if (!author) {
@@ -206,7 +227,7 @@ export const deleteAuthor = async (req, res) => {
 
     if (author.books.length > 0) {
       return res.status(409).json({
-        message: "Энэ зохиолч номтой тул устгах боломжгүй",
+        message: "Номтой зохиолчийг устгах боломжгүй",
       });
     }
 
@@ -217,7 +238,7 @@ export const deleteAuthor = async (req, res) => {
     res.status(204).end();
   } catch (error) {
     res.status(500).json({
-      message: "Серверийн алдаа",
+      message: "Зохиолч устгахад алдаа гарлаа",
     });
   }
-};
+}

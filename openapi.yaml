@@ -14,6 +14,10 @@ tags:
     description: Номын API
   - name: Authors
     description: Зохиолчийн API
+  - name: Reviews
+    description: Review validation API
+  - name: Users
+    description: Хэрэглэгчийн API
 
 paths:
   /books:
@@ -33,13 +37,20 @@ paths:
           schema:
             type: integer
             default: 10
+            minimum: 1
             maximum: 50
 
         - name: sort
           in: query
           schema:
             type: string
-            enum: [title, price, createdAt]
+            enum:
+              - title
+              - price
+              - createdAt
+              - "-title"
+              - "-price"
+              - "-createdAt"
             default: createdAt
 
         - name: order
@@ -58,6 +69,35 @@ paths:
           in: query
           schema:
             type: integer
+            minimum: 1
+
+        - name: author
+          in: query
+          schema:
+            type: string
+
+        - name: available
+          in: query
+          schema:
+            type: string
+            enum: ["true", "false"]
+
+        - name: minPrice
+          in: query
+          schema:
+            type: number
+
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+
+        - name: ids
+          in: query
+          description: Таслалаар тусгаарласан эерэг бүхэл ID
+          schema:
+            type: string
+            example: "1,2,3"
 
       responses:
         "200":
@@ -67,7 +107,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/BookList"
         "400":
-          description: Буруу хүсэлт
+          $ref: "#/components/responses/BadRequest"
         "404":
           description: Хуудас олдсонгүй
 
@@ -80,14 +120,19 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [title, price, authorId]
               properties:
                 title:
                   type: string
+                  minLength: 1
+                  description: Хоосон зайг арилгасны дараа хоосон байж болохгүй
                 price:
                   type: integer
+                  minimum: 1
                 authorId:
                   type: integer
+                  minimum: 1
       responses:
         "201":
           description: Ном амжилттай нэмэгдсэн
@@ -96,7 +141,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Book"
         "400":
-          description: Мэдээлэл буруу эсвэл дутуу
+          $ref: "#/components/responses/BadRequest"
 
   /books/{id}:
     parameters:
@@ -105,6 +150,7 @@ paths:
         required: true
         schema:
           type: integer
+          minimum: 1
 
     get:
       tags: [Books]
@@ -116,6 +162,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Book"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           description: Ном олдсонгүй
 
@@ -128,13 +176,17 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
                 title:
                   type: string
+                  minLength: 1
                 price:
                   type: integer
+                  minimum: 1
                 authorId:
                   type: integer
+                  minimum: 1
                 isAvailable:
                   type: boolean
       responses:
@@ -145,7 +197,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Book"
         "400":
-          description: Буруу хүсэлт
+          $ref: "#/components/responses/BadRequest"
         "404":
           description: Ном олдсонгүй
 
@@ -155,6 +207,8 @@ paths:
       responses:
         "204":
           description: Ном амжилттай устгагдсан
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           description: Ном олдсонгүй
 
@@ -190,6 +244,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthorList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           description: Хуудас олдсонгүй
 
@@ -202,10 +258,13 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [name, email]
               properties:
                 name:
                   type: string
+                  minLength: 1
+                  description: Хоосон зайг арилгасны дараа хоосон байж болохгүй
                 email:
                   type: string
                   format: email
@@ -217,9 +276,77 @@ paths:
               schema:
                 $ref: "#/components/schemas/Author"
         "400":
-          description: Мэдээлэл дутуу
+          $ref: "#/components/responses/BadRequest"
         "409":
           description: И-мэйл бүртгэлтэй байна
+
+  /authors/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+
+    get:
+      tags: [Authors]
+      summary: Нэг зохиолчийн мэдээлэл
+      responses:
+        "200":
+          description: Зохиолчийн мэдээлэл
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Author"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: Зохиолч олдсонгүй
+
+    patch:
+      tags: [Authors]
+      summary: Зохиолчийн мэдээлэл шинэчлэх
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                email:
+                  type: string
+                  format: email
+      responses:
+        "200":
+          description: Зохиолч амжилттай шинэчлэгдсэн
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Author"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: Зохиолч олдсонгүй
+        "409":
+          description: И-мэйл бүртгэлтэй байна
+
+    delete:
+      tags: [Authors]
+      summary: Зохиолч устгах
+      responses:
+        "204":
+          description: Зохиолч амжилттай устгагдсан
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: Зохиолч олдсонгүй
+        "409":
+          description: Номтой зохиолчийг устгах боломжгүй
 
   /authors/{id}/books:
     parameters:
@@ -228,6 +355,7 @@ paths:
         required: true
         schema:
           type: integer
+          minimum: 1
 
     get:
       tags: [Authors]
@@ -241,6 +369,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Book"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           description: Зохиолч олдсонгүй
 
@@ -253,12 +383,15 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [title, price]
               properties:
                 title:
                   type: string
+                  minLength: 1
                 price:
                   type: integer
+                  minimum: 1
       responses:
         "201":
           description: Ном амжилттай нэмэгдсэн
@@ -267,21 +400,135 @@ paths:
               schema:
                 $ref: "#/components/schemas/Book"
         "400":
-          description: Мэдээлэл буруу эсвэл дутуу
+          $ref: "#/components/responses/BadRequest"
+
+  /reviews/validate:
+    post:
+      tags: [Reviews]
+      summary: Review rating шалгах
+      description: Rating нь 1-5 хооронд бүхэл тоо байх ёстой. Мэдээллийг database-д хадгалахгүй.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Review"
+            example:
+              rating: 5
+      responses:
+        "200":
+          description: Review validation амжилттай
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                    example: Review validation амжилттай
+                  data:
+                    $ref: "#/components/schemas/Review"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /users:
+    get:
+      tags: [Users]
+      summary: Хэрэглэгчдийн жагсаалт
+      responses:
+        "200":
+          description: Хэрэглэгчдийн жагсаалт
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+
+    post:
+      tags: [Users]
+      summary: Хэрэглэгч нэмэх
+      description: Хэрэглэгчийн мэдээллийг шалгаж хариу буцаана. Database-д хадгалахгүй.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  description: Хоосон зайг арилгасны дараа хоосон байж болохгүй
+            example:
+              name: Nomin
+      responses:
+        "201":
+          description: Хэрэглэгч амжилттай нэмэгдсэн
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+
+    get:
+      tags: [Users]
+      summary: Нэг хэрэглэгчийн мэдээлэл
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: Хэрэглэгч олдсонгүй
 
 components:
+  responses:
+    BadRequest:
+      description: Validation алдаа
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+
   schemas:
+    ValidationError:
+      type: object
+      required: [message, field]
+      properties:
+        message:
+          type: string
+          example: price тоо байх ёстой
+        field:
+          type: string
+          example: price
+
     Book:
       type: object
       properties:
         id:
           type: integer
+          minimum: 1
         title:
           type: string
+          minLength: 1
         price:
           type: integer
+          minimum: 1
         authorId:
           type: integer
+          minimum: 1
         isAvailable:
           type: boolean
         createdAt:
@@ -305,11 +552,17 @@ components:
       properties:
         id:
           type: integer
+          minimum: 1
         name:
           type: string
+          minLength: 1
         email:
           type: string
           format: email
+        books:
+          type: array
+          items:
+            $ref: "#/components/schemas/Book"
         _count:
           type: object
           properties:
@@ -325,6 +578,28 @@ components:
             $ref: "#/components/schemas/Author"
         meta:
           $ref: "#/components/schemas/Meta"
+
+    Review:
+      type: object
+      additionalProperties: false
+      required: [rating]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+
+    User:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
 
     Meta:
       type: object

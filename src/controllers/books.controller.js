@@ -5,17 +5,8 @@ import { prisma } from "../db.js";
 function buildWhere(query) {
   const where = {};
 
-  if (query.authorId) {
-    const id = Number(query.authorId);
-
-    if (!Number.isInteger(id) || id <= 0) {
-      throw {
-        status: 400,
-        message: "authorId зөв тоо байх ёстой",
-      };
-    }
-
-    where.authorId = id;
+  if (query.authorId !== undefined) {
+    where.authorId = query.authorId;
   }
 
   if (query.available !== undefined) {
@@ -41,29 +32,11 @@ function buildWhere(query) {
   const price = {};
 
   if (query.minPrice !== undefined) {
-    const min = Number(query.minPrice);
-
-    if (query.minPrice === "" || !Number.isFinite(min)) {
-      throw {
-        status: 400,
-        message: "minPrice тоо байх ёстой",
-      };
-    }
-
-    price.gte = min;
+    price.gte = query.minPrice;
   }
 
   if (query.maxPrice !== undefined) {
-    const max = Number(query.maxPrice);
-
-    if (query.maxPrice === "" || !Number.isFinite(max)) {
-      throw {
-        status: 400,
-        message: "maxPrice тоо байх ёстой",
-      };
-    }
-
-    price.lte = max;
+    price.lte = query.maxPrice;
   }
 
   if (Object.keys(price).length > 0) {
@@ -71,21 +44,8 @@ function buildWhere(query) {
   }
 
   if (query.ids) {
-    const ids = query.ids.split(",").map(Number);
-
-    if (
-      ids.some(
-        (id) => !Number.isInteger(id) || id <= 0
-      )
-    ) {
-      throw {
-        status: 400,
-        message: "ids зөв тоонууд байх ёстой",
-      };
-    }
-
     where.id = {
-      in: ids,
+      in: query.ids.split(",").map(Number),
     };
   }
 
@@ -94,39 +54,20 @@ function buildWhere(query) {
 
 //— Эрэмбэлэлт
 function buildOrderBy(query) {
-  const allowed = ["title", "price", "createdAt"];
-
-  const rawSort = query.sort || "createdAt";
+  const rawSort = query.sort;
   const isDesc = rawSort.startsWith("-");
-  const sort = isDesc ? rawSort.slice(1) : rawSort;
-
-  const field = allowed.includes(sort)
-    ? sort
-    : "createdAt";
+  const field = isDesc ? rawSort.slice(1) : rawSort;
 
   const order = isDesc
     ? "desc"
-    : query.order === "desc"
-      ? "desc"
-      : "asc";
+    : query.order;
 
   return { [field]: order };
 }
 
 //— Pagination
 function getPaging(query) {
-  const rawPage = Number(query.page);
-  const rawLimit = Number(query.limit);
-
-  const page =
-    Number.isSafeInteger(rawPage) && rawPage > 0
-      ? rawPage
-      : 1;
-
-  const limit =
-    Number.isSafeInteger(rawLimit) && rawLimit > 0
-      ? Math.min(50, rawLimit)
-      : 10;
+  const { page, limit } = query;
 
   return {
     page,
@@ -138,10 +79,10 @@ function getPaging(query) {
 // GET /books
 export async function getBooks(req, res) {
   try {
-    const { page, limit, skip } = getPaging(req.query);
+    const { page, limit, skip } = getPaging(req.valid.query);
 
-    const where = buildWhere(req.query);
-    const orderBy = buildOrderBy(req.query);
+    const where = buildWhere(req.valid.query);
+    const orderBy = buildOrderBy(req.valid.query);
 
     const [books, total] = await Promise.all([
       prisma.book.findMany({
@@ -193,13 +134,7 @@ export async function getBooks(req, res) {
 
 // GET /books/:id
 export async function getBook(req, res) {
-  const id = Number(req.params.id);
-
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(400).json({
-      message: "id буруу байна",
-    });
-  }
+  const { id } = req.valid.params;
 
   try {
     const book = await prisma.book.findUnique({
@@ -225,25 +160,9 @@ export async function getBook(req, res) {
 
 // POST /books
 export async function createBook(req, res) {
-  const { title, price, authorId } = req.body;
-
-  if (
-    !title ||
-    typeof price !== "number" ||
-    !authorId
-  ) {
-    return res.status(400).json({
-      message: "Мэдээлэл дутуу",
-    });
-  }
-
   try {
     const book = await prisma.book.create({
-      data: {
-        title,
-        price,
-        authorId,
-      },
+      data: req.valid.body,
     });
 
     res.status(201).json(book);
@@ -251,6 +170,7 @@ export async function createBook(req, res) {
     if (error.code === "P2003") {
       return res.status(400).json({
         message: "Зохиолч олдсонгүй",
+        field: "authorId",
       });
     }
 
@@ -262,18 +182,12 @@ export async function createBook(req, res) {
 
 // PATCH /books/:id
 export async function updateBook(req, res) {
-  const id = Number(req.params.id);
-
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(400).json({
-      message: "id буруу байна",
-    });
-  }
+  const { id } = req.valid.params;
 
   try {
     const book = await prisma.book.update({
       where: { id },
-      data: req.body,
+      data: req.valid.body,
     });
 
     res.json(book);
@@ -281,6 +195,13 @@ export async function updateBook(req, res) {
     if (error.code === "P2025") {
       return res.status(404).json({
         message: "Ном олдсонгүй",
+      });
+    }
+
+    if (error.code === "P2003") {
+      return res.status(400).json({
+        message: "Зохиолч олдсонгүй",
+        field: "authorId",
       });
     }
 
@@ -292,13 +213,7 @@ export async function updateBook(req, res) {
 
 // DELETE /books/:id
 export async function deleteBook(req, res) {
-  const id = Number(req.params.id);
-
-  if (!Number.isInteger(id) || id <= 0) {
-    return res.status(400).json({
-      message: "id буруу байна",
-    });
-  }
+  const { id } = req.valid.params;
 
   try {
     await prisma.book.delete({
