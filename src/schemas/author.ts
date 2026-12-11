@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 import { createBookSchema } from "./book.js";
 
@@ -26,8 +25,17 @@ export const authorListQuerySchema = z.object({
   q: z.string().optional(),
 }).passthrough();
 
-// TypeScript types — Lab 13
+// GET /authors/:id/books
+export const authorBooksQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+
+  limit: z.coerce.number().int()
+    .min(1).max(50).default(10),
+}).passthrough();
+
+// TypeScript types
 export type CreateAuthor = z.infer<typeof createAuthorSchema>;
 export type UpdateAuthor = z.infer<typeof updateAuthorSchema>;
 export type CreateAuthorBook = z.infer<typeof createAuthorBookSchema>;
 export type AuthorListQuery = z.infer<typeof authorListQuerySchema>;
+export type AuthorBooksQuery = z.infer<typeof authorBooksQuerySchema>;

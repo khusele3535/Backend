@@ -1,19 +1,24 @@
-
+﻿import { getValid } from "../utils/valid.js";
+import { toPage } from "../utils/page.js";
 import type { Request, Response } from "express";
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
+import { notFound, conflict } from "../errors.js";
 
 import type {
   CreateAuthor,
   UpdateAuthor,
   CreateAuthorBook,
   AuthorListQuery,
+  AuthorBooksQuery,
 } from "../schemas/author.js";
 
 import type { IdParams } from "../schemas/book.js";
 
 // Pagination
-function getPaging(query: AuthorListQuery) {
+function getPaging(
+  query: AuthorListQuery | AuthorBooksQuery
+) {
   const { page, limit } = query;
 
   return {
@@ -28,70 +33,49 @@ export async function getAuthors(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const query = req.valid?.query as AuthorListQuery;
+  const query = getValid<AuthorListQuery>(req, "query");
 
-    const { page, limit, skip } = getPaging(query);
-    const { q } = query;
+  const { page, limit, skip } = getPaging(query);
+  const { q } = query;
 
-    const where: Prisma.AuthorWhereInput = q
-      ? {
-          name: {
-            contains: q,
-            mode: "insensitive",
-          },
-        }
-      : {};
-
-    const [authors, total] = await Promise.all([
-      prisma.author.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: {
-          id: "asc",
+  const where: Prisma.AuthorWhereInput = q
+    ? {
+        name: {
+          contains: q,
+          mode: "insensitive",
         },
-        include: {
-          _count: {
-            select: {
-              books: true,
-            },
-          },
-        },
-      }),
+      }
+    : {};
 
-      prisma.author.count({
-        where,
-      }),
-    ]);
-
-    const pages = Math.ceil(total / limit);
-
-    if (total > 0 && page > pages) {
-      res.status(404).json({
-        message: "Хуудас олдсонгүй",
-      });
-      return;
-    }
-
-    res.json({
-      data: authors,
-      meta: {
-        page,
-        limit,
-        total,
-        pages,
-        hasNext: page < pages,
-        hasPrev: page > 1,
+  const [authors, total] = await Promise.all([
+    prisma.author.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: {
+        id: "asc",
       },
-    });
-  } catch (error: unknown) {
-    console.error(error);
+      include: {
+        _count: {
+          select: {
+            books: true,
+          },
+        },
+      },
+    }),
 
-    res.status(500).json({
-      message: "Серверийн алдаа гарлаа",
-    });
+    prisma.author.count({
+      where,
+    }),
+  ]);
+
+  const result = toPage(authors, total, page, limit);
+
+  if (total > 0 && page > result.meta.pages) {
+    throw notFound("Хуудас");
   }
+
+  res.json(result);
 }
 
 // GET /authors/:id
@@ -99,29 +83,20 @@ export async function getAuthor(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const { id } = req.valid?.params as IdParams;
+  const { id } = getValid<IdParams>(req, "params");
 
-    const author = await prisma.author.findUnique({
-      where: { id },
-      include: {
-        books: true,
-      },
-    });
+  const author = await prisma.author.findUnique({
+    where: { id },
+    include: {
+      books: true,
+    },
+  });
 
-    if (!author) {
-      res.status(404).json({
-        message: "Зохиолч олдсонгүй",
-      });
-      return;
-    }
-
-    res.json(author);
-  } catch (error: unknown) {
-    res.status(500).json({
-      message: "Серверийн алдаа гарлаа",
-    });
+  if (!author) {
+    throw notFound("Зохиолч");
   }
+
+  res.json(author);
 }
 
 // POST /authors
@@ -129,29 +104,13 @@ export async function createAuthor(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const body = req.valid?.body as CreateAuthor;
+  const body = getValid<CreateAuthor>(req);
 
-    const author = await prisma.author.create({
-      data: body,
-    });
+  const author = await prisma.author.create({
+    data: body,
+  });
 
-    res.status(201).json(author);
-  } catch (error: unknown) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      res.status(409).json({
-        message: "И-мэйл бүртгэлтэй байна",
-      });
-      return;
-    }
-
-    res.status(500).json({
-      message: "Зохиолч нэмэхэд алдаа гарлаа",
-    });
-  }
+  res.status(201).json(author);
 }
 
 // PATCH /authors/:id
@@ -159,39 +118,15 @@ export async function updateAuthor(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const { id } = req.valid?.params as IdParams;
-    const body = req.valid?.body as UpdateAuthor;
+  const { id } = getValid<IdParams>(req, "params");
+  const body = getValid<UpdateAuthor>(req);
 
-    const author = await prisma.author.update({
-      where: { id },
-      data: body,
-    });
+  const author = await prisma.author.update({
+    where: { id },
+    data: body,
+  });
 
-    res.json(author);
-  } catch (error: unknown) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError
-    ) {
-      if (error.code === "P2025") {
-        res.status(404).json({
-          message: "Зохиолч олдсонгүй",
-        });
-        return;
-      }
-
-      if (error.code === "P2002") {
-        res.status(409).json({
-          message: "И-мэйл бүртгэлтэй байна",
-        });
-        return;
-      }
-    }
-
-    res.status(500).json({
-      message: "Зохиолч шинэчлэхэд алдаа гарлаа",
-    });
-  }
+  res.json(author);
 }
 
 // GET /authors/:id/books
@@ -199,29 +134,49 @@ export async function getAuthorBooks(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const { id } = req.valid?.params as IdParams;
+  const { id } = getValid<IdParams>(req, "params");
 
-    const author = await prisma.author.findUnique({
-      where: { id },
-      include: {
-        books: true,
-      },
-    });
+  const query = getValid<AuthorBooksQuery>(req, "query");
 
-    if (!author) {
-      res.status(404).json({
-        message: "Зохиолч олдсонгүй",
-      });
-      return;
-    }
+  const { page, limit, skip } = getPaging(query);
 
-    res.json(author.books);
-  } catch (error: unknown) {
-    res.status(500).json({
-      message: "Номын жагсаалт авахад алдаа гарлаа",
-    });
+  const author = await prisma.author.findUnique({
+    where: { id },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!author) {
+    throw notFound("Зохиолч");
   }
+
+  const where: Prisma.BookWhereInput = {
+    authorId: id,
+  };
+
+  const [books, total] = await Promise.all([
+    prisma.book.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: {
+        id: "asc",
+      },
+    }),
+
+    prisma.book.count({
+      where,
+    }),
+  ]);
+
+  const result = toPage(books, total, page, limit);
+
+  if (total > 0 && page > result.meta.pages) {
+    throw notFound("Хуудас");
+  }
+
+  res.json(result);
 }
 
 // POST /authors/:id/books
@@ -229,34 +184,17 @@ export async function createAuthorBook(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const { id: authorId } = req.valid?.params as IdParams;
-    const body = req.valid?.body as CreateAuthorBook;
+  const { id: authorId } = getValid<IdParams>(req, "params");
+  const body = getValid<CreateAuthorBook>(req);
 
-    const book = await prisma.book.create({
-      data: {
-        ...body,
-        authorId,
-      },
-    });
+  const book = await prisma.book.create({
+    data: {
+      ...body,
+      authorId,
+    },
+  });
 
-    res.status(201).json(book);
-  } catch (error: unknown) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2003"
-    ) {
-      res.status(400).json({
-        message: "Зохиолч олдсонгүй",
-        field: "authorId",
-      });
-      return;
-    }
-
-    res.status(500).json({
-      message: "Ном нэмэхэд алдаа гарлаа",
-    });
-  }
+  res.status(201).json(book);
 }
 
 // DELETE /authors/:id
@@ -264,38 +202,23 @@ export async function deleteAuthor(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const { id } = req.valid?.params as IdParams;
+  const { id } = getValid<IdParams>(req, "params");
 
-    const author = await prisma.author.findUnique({
-      where: { id },
-      include: {
-        books: true,
-      },
-    });
+  const count = await prisma.book.count({
+    where: {
+      authorId: id,
+    },
+  });
 
-    if (!author) {
-      res.status(404).json({
-        message: "Зохиолч олдсонгүй",
-      });
-      return;
-    }
-
-    if (author.books.length > 0) {
-      res.status(409).json({
-        message: "Номтой зохиолчийг устгах боломжгүй",
-      });
-      return;
-    }
-
-    await prisma.author.delete({
-      where: { id },
-    });
-
-    res.status(204).end();
-  } catch (error: unknown) {
-    res.status(500).json({
-      message: "Зохиолч устгахад алдаа гарлаа",
-    });
+  if (count > 0) {
+    throw conflict(
+      "Номтой зохиолчийг устгах боломжгүй"
+    );
   }
+
+  await prisma.author.delete({
+    where: { id },
+  });
+
+  res.status(204).end();
 }

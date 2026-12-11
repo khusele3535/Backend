@@ -1,4 +1,3 @@
-
 openapi: 3.0.3
 
 info:
@@ -109,7 +108,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Хуудас олдсонгүй
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     post:
       tags: [Books]
@@ -142,6 +143,8 @@ paths:
                 $ref: "#/components/schemas/Book"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /books/{id}:
     parameters:
@@ -165,7 +168,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Ном олдсонгүй
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     patch:
       tags: [Books]
@@ -199,7 +204,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Ном олдсонгүй
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     delete:
       tags: [Books]
@@ -210,7 +217,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Ном олдсонгүй
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /authors:
     get:
@@ -247,7 +256,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Хуудас олдсонгүй
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     post:
       tags: [Authors]
@@ -278,7 +289,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "409":
-          description: И-мэйл бүртгэлтэй байна
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /authors/{id}:
     parameters:
@@ -302,7 +315,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Зохиолч олдсонгүй
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     patch:
       tags: [Authors]
@@ -331,9 +346,11 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Зохиолч олдсонгүй
+          $ref: "#/components/responses/NotFound"
         "409":
-          description: И-мэйл бүртгэлтэй байна
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     delete:
       tags: [Authors]
@@ -344,9 +361,11 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Зохиолч олдсонгүй
+          $ref: "#/components/responses/NotFound"
         "409":
-          description: Номтой зохиолчийг устгах боломжгүй
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /authors/{id}/books:
     parameters:
@@ -360,19 +379,39 @@ paths:
     get:
       tags: [Authors]
       summary: Зохиолчийн номын жагсаалт
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 50
+
       responses:
         "200":
-          description: Зохиолчийн номууд
+          description: Зохиолчийн номын жагсаалт
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Book"
+                $ref: "#/components/schemas/BookList"
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Зохиолч олдсонгүй
+          description: Зохиолч эсвэл хуудас олдсонгүй
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     post:
       tags: [Authors]
@@ -401,6 +440,8 @@ paths:
                 $ref: "#/components/schemas/Book"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /reviews/validate:
     post:
@@ -431,20 +472,50 @@ paths:
                     $ref: "#/components/schemas/Review"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /users:
     get:
       tags: [Users]
       summary: Хэрэглэгчдийн жагсаалт
+      description: Одоогоор хэрэглэгчийн өгөгдлийг database-д хадгалахгүй тул хоосон жагсаалт буцаана.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 50
+
       responses:
         "200":
           description: Хэрэглэгчдийн жагсаалт
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/User"
+                $ref: "#/components/schemas/UserList"
+              example:
+                data: []
+                meta:
+                  page: 1
+                  limit: 10
+                  total: 0
+                  pages: 0
+                  hasNext: false
+                  hasPrev: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
     post:
       tags: [Users]
@@ -474,6 +545,8 @@ paths:
                 $ref: "#/components/schemas/User"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
   /users/{id}:
     parameters:
@@ -491,21 +564,53 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
         "404":
-          description: Хэрэглэгч олдсонгүй
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 
 components:
   responses:
     BadRequest:
-      description: Validation алдаа
+      description: Хүсэлт эсвэл validation алдаа
       content:
         application/json:
           schema:
             $ref: "#/components/schemas/ValidationError"
+          example:
+            message: price тоо байх ёстой
+            field: price
+
+    NotFound:
+      description: Өгөгдөл эсвэл хуудас олдсонгүй
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          example:
+            message: Өгөгдөл олдсонгүй
+
+    Conflict:
+      description: Өгөгдлийн зөрчил
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          example:
+            message: Өгөгдөл давхардсан байна
+
+    InternalServerError:
+      description: Серверийн дотоод алдаа
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          example:
+            message: Internal server error
 
   schemas:
     ValidationError:
       type: object
-      required: [message, field]
+      required: [message]
       properties:
         message:
           type: string
@@ -539,6 +644,7 @@ components:
 
     BookList:
       type: object
+      required: [data, meta]
       properties:
         data:
           type: array
@@ -571,6 +677,7 @@ components:
 
     AuthorList:
       type: object
+      required: [data, meta]
       properties:
         data:
           type: array
@@ -601,17 +708,34 @@ components:
           type: string
           minLength: 1
 
+    UserList:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        meta:
+          $ref: "#/components/schemas/Meta"
+
     Meta:
       type: object
+      required: [page, limit, total, pages, hasNext, hasPrev]
       properties:
         page:
           type: integer
+          minimum: 1
         limit:
           type: integer
+          minimum: 1
+          maximum: 50
         total:
           type: integer
+          minimum: 0
         pages:
           type: integer
+          minimum: 0
         hasNext:
           type: boolean
         hasPrev:

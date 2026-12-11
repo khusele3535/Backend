@@ -1,23 +1,34 @@
+import type {
+  Request,
+  Response,
+  NextFunction,
+} from "express";
 
-import type { Request, Response, NextFunction } from "express";
 import type { ZodTypeAny } from "zod";
+import { badRequest } from "../errors.js";
 
 type ValidationSource = "body" | "query" | "params";
 
 export const validate = (
   schema: ZodTypeAny,
   source: ValidationSource = "body"
-) =>
-  (req: Request, res: Response, next: NextFunction): void => {
+) => {
+  return (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void => {
     const result = schema.safeParse(req[source]);
 
     if (!result.success) {
       const issue = result.error.issues[0];
 
-      res.status(400).json({
-        message: issue.message,
-        field: issue.path.join("."),
-      });
+      next(
+        badRequest(
+          issue.message,
+          issue.path.join(".")
+        )
+      );
 
       return;
     }
@@ -29,3 +40,4 @@ export const validate = (
 
     next();
   };
+};

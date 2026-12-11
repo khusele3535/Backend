@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -8,12 +7,21 @@ import {
 } from "../controllers/users.controller.js";
 
 import { validate } from "../middlewares/validate.js";
-import { createUserSchema } from "../schemas/user.js";
+
+import {
+  createUserSchema,
+  userListQuerySchema,
+} from "../schemas/user.js";
+
 import { idParams } from "../schemas/book.js";
 
 const usersRouter = Router();
 
-usersRouter.get("/", getUsers);
+usersRouter.get(
+  "/",
+  validate(userListQuerySchema, "query"),
+  getUsers
+);
 
 usersRouter.get(
   "/:id",

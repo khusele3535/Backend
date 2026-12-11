@@ -1,3 +1,4 @@
+﻿import { getValid } from "../utils/valid.js";
 
 import type { Request, Response } from "express";
 import type { CreateReview } from "../schemas/review.js";
@@ -7,10 +8,11 @@ export function validateReview(
   req: Request,
   res: Response
 ): void {
-  const body = req.valid?.body as CreateReview;
+  const body = getValid<CreateReview>(req);
 
   res.status(200).json({
     message: "Review validation амжилттай",
     data: body,
   });
 }
+
