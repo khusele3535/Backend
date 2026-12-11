@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -18,6 +17,7 @@ import {
   updateAuthorSchema,
   createAuthorBookSchema,
   authorListQuerySchema,
+  authorBooksQuerySchema,
 } from "../schemas/author.js";
 
 import { idParams } from "../schemas/book.js";
@@ -33,6 +33,7 @@ router.get(
 router.get(
   "/:id/books",
   validate(idParams, "params"),
+  validate(authorBooksQuerySchema, "query"),
   getAuthorBooks
 );
 

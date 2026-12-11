@@ -1,7 +1,9 @@
-
+﻿import { getValid } from "../utils/valid.js";
+import { toPage } from "../utils/page.js";
 import type { Request, Response } from "express";
-import { Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
+import { notFound, badRequest } from "../errors.js";
 
 import type {
   CreateBook,
@@ -107,73 +109,51 @@ export async function getBooks(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const query = req.valid?.query as ListQuery;
+  const query = getValid<ListQuery>(req, "query");
 
-    const { page, limit, skip } = getPaging(query);
-
-    const where = buildWhere(query);
-    const orderBy = buildOrderBy(query);
-
-    const [books, total] = await Promise.all([
-      prisma.book.findMany({
-        where,
-        orderBy: [
-          orderBy,
-          { id: "asc" },
-        ],
-        skip,
-        take: limit,
-        include: {
-          author: true,
-        },
-      }),
-
-      prisma.book.count({
-        where,
-      }),
-    ]);
-
-    const pages = Math.ceil(total / limit);
-
-    // — Хуудас хэтэрсэн эсэх
-    if (total > 0 && page > pages) {
-      res.status(404).json({
-        message: "Хуудас олдсонгүй",
-      });
-      return;
-    }
-
-    // — Data + Meta
-    res.json({
-      data: books,
-      meta: {
-        page,
-        limit,
-        total,
-        pages,
-        hasNext: page < pages,
-        hasPrev: page > 1,
-      },
-    });
-  } catch (error: unknown) {
-    const status =
-      typeof error === "object" &&
-      error !== null &&
-      "status" in error &&
-      typeof error.status === "number"
-        ? error.status
-        : 500;
-
-    const message =
-      error instanceof Error
-        ? error.message || "Серверийн алдаа гарлаа"
-        : "Серверийн алдаа гарлаа";
-
-    res.status(status).json({
-      message,
-    });
+  if (
+    query.minPrice !== undefined &&
+    query.maxPrice !== undefined &&
+    query.minPrice > query.maxPrice
+  ) {
+    throw badRequest(
+      "minPrice нь maxPrice-аас их байж болохгүй",
+      "minPrice"
+    );
   }
+
+  const { page, limit, skip } = getPaging(query);
+
+  const where = buildWhere(query);
+  const orderBy = buildOrderBy(query);
+
+  const [books, total] = await Promise.all([
+    prisma.book.findMany({
+      where,
+      orderBy: [
+        orderBy,
+        { id: "asc" },
+      ],
+      skip,
+      take: limit,
+      include: {
+        author: true,
+      },
+    }),
+
+    prisma.book.count({
+      where,
+    }),
+  ]);
+
+  const result = toPage(books, total, page, limit);
+
+  // — Хуудас хэтэрсэн эсэх
+  if (total > 0 && page > result.meta.pages) {
+    throw notFound("Хуудас");
+  }
+
+  res.json(result);
 }
 
 // GET /books/:id
@@ -181,29 +161,20 @@ export async function getBook(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const { id } = req.valid?.params as IdParams;
+  const { id } = getValid<IdParams>(req, "params");
 
-    const book = await prisma.book.findUnique({
-      where: { id },
-      include: {
-        author: true,
-      },
-    });
+  const book = await prisma.book.findUnique({
+    where: { id },
+    include: {
+      author: true,
+    },
+  });
 
-    if (!book) {
-      res.status(404).json({
-        message: "Ном олдсонгүй",
-      });
-      return;
-    }
-
-    res.json(book);
-  } catch (error: unknown) {
-    res.status(500).json({
-      message: "Серверийн алдаа гарлаа",
-    });
+  if (!book) {
+    throw notFound("Ном");
   }
+
+  res.json(book);
 }
 
 // POST /books
@@ -211,30 +182,13 @@ export async function createBook(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const body = req.valid?.body as CreateBook;
+  const body = getValid<CreateBook>(req);
 
-    const book = await prisma.book.create({
-      data: body,
-    });
+  const book = await prisma.book.create({
+    data: body,
+  });
 
-    res.status(201).json(book);
-  } catch (error: unknown) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2003"
-    ) {
-      res.status(400).json({
-        message: "Зохиолч олдсонгүй",
-        field: "authorId",
-      });
-      return;
-    }
-
-    res.status(500).json({
-      message: "Ном нэмэхэд алдаа гарлаа",
-    });
-  }
+  res.status(201).json(book);
 }
 
 // PATCH /books/:id
@@ -242,51 +196,15 @@ export async function updateBook(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const { id } = req.valid?.params as IdParams;
-    const body = req.valid?.body as UpdateBook;
+  const { id } = getValid<IdParams>(req, "params");
+  const body = getValid<UpdateBook>(req);
 
-    const found = await prisma.book.findUnique({
-      where: { id },
-    });
+  const book = await prisma.book.update({
+    where: { id },
+    data: body,
+  });
 
-    if (!found) {
-      res.status(404).json({
-        message: "Ном олдсонгүй",
-      });
-      return;
-    }
-
-    const book = await prisma.book.update({
-      where: { id },
-      data: body,
-    });
-
-    res.json(book);
-  } catch (error: unknown) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError
-    ) {
-      if (error.code === "P2025") {
-        res.status(404).json({
-          message: "Ном олдсонгүй",
-        });
-        return;
-      }
-
-      if (error.code === "P2003") {
-        res.status(400).json({
-          message: "Зохиолч олдсонгүй",
-          field: "authorId",
-        });
-        return;
-      }
-    }
-
-    res.status(500).json({
-      message: "Ном шинэчлэхэд алдаа гарлаа",
-    });
-  }
+  res.json(book);
 }
 
 // DELETE /books/:id
@@ -294,27 +212,11 @@ export async function deleteBook(
   req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const { id } = req.valid?.params as IdParams;
+  const { id } = getValid<IdParams>(req, "params");
 
-    await prisma.book.delete({
-      where: { id },
-    });
+  await prisma.book.delete({
+    where: { id },
+  });
 
-    res.status(204).end();
-  } catch (error: unknown) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2025"
-    ) {
-      res.status(404).json({
-        message: "Ном олдсонгүй",
-      });
-      return;
-    }
-
-    res.status(500).json({
-      message: "Ном устгахад алдаа гарлаа",
-    });
-  }
+  res.status(204).end();
 }
