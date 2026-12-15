@@ -8,9 +8,9 @@ generator client {
 }
 
 model Author {
-  id    Int     @id @default(autoincrement())
+  id    Int    @id @default(autoincrement())
   name  String
-  email String  @unique
+  email String @unique
   books Book[]
 }
 
@@ -20,7 +20,36 @@ model Book {
   price       Int
   isAvailable Boolean  @default(true)
   createdAt   DateTime @default(now())
-
   authorId    Int
   author      Author   @relation(fields: [authorId], references: [id])
+  reviews     Review[]
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  reviews      Review[]
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  bookId Int
+  book   Book @relation(fields: [bookId], references: [id])
 }

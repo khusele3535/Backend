@@ -8,6 +8,7 @@ import booksRouter from "./routes/books.router.js";
 import usersRouter from "./routes/users.router.js";
 import authorsRouter from "./routes/authors.router.js";
 import reviewsRouter from "./routes/reviews.router.js";
+import authRouter from "./routes/auth.router.js";
 
 // Middlewares
 import { logger } from "./middlewares/logger.js";
@@ -45,6 +46,7 @@ app.use(
 app.use("/books", booksRouter);
 app.use("/users", usersRouter);
 app.use("/authors", authorsRouter);
+app.use("/auth", authRouter);
 
 // Seminar 12 - Review validation
 app.use("/reviews", reviewsRouter);
@@ -52,7 +54,7 @@ app.use("/reviews", reviewsRouter);
 // Root endpoint
 app.get("/", (req: Request, res: Response): void => {
   res.json({
-    message: "UFE Tech BED411 - Week 5 API ажиллаж байна.",
+    message: "hello universe.",
   });
 });
 

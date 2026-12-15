@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import {
@@ -6,20 +5,22 @@ import {
   getBook,
   createBook,
   updateBook,
-  deleteBook,
+  deleteBook
 } from "../controllers/books.controller.js";
 
 import { validate } from "../middlewares/validate.js";
+import { auth, requireRole } from "../middlewares/auth.js";
 
 import {
   createBookSchema,
   updateBookSchema,
   listQuerySchema,
-  idParams,
+  idParams
 } from "../schemas/book.js";
 
 const booksRouter = Router();
 
+// PUBLIC - Бүх хэрэглэгч харах боломжтой
 booksRouter.get(
   "/",
   validate(listQuerySchema, "query"),
@@ -32,21 +33,28 @@ booksRouter.get(
   getBook
 );
 
+// PROTECTED - Нэвтэрсэн хэрэглэгч нэмэх боломжтой
 booksRouter.post(
   "/",
+  auth,
   validate(createBookSchema),
   createBook
 );
 
+// PROTECTED - Нэвтэрсэн хэрэглэгч засах боломжтой
 booksRouter.patch(
   "/:id",
+  auth,
   validate(idParams, "params"),
   validate(updateBookSchema),
   updateBook
 );
 
+// ADMIN ONLY - Зөвхөн ADMIN устгах боломжтой
 booksRouter.delete(
   "/:id",
+  auth,
+  requireRole("ADMIN"),
   validate(idParams, "params"),
   deleteBook
 );
