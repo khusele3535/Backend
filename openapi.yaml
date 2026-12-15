@@ -2,23 +2,101 @@ openapi: 3.0.3
 
 info:
   title: Library API
-  version: 1.0.0
-  description: BED411 номын сангийн API
+  version: 1.1.0
+  description: BED411 номын сангийн API - Lab 15 Authentication & Authorization
 
 servers:
   - url: http://localhost:3000
 
 tags:
+  - name: Auth
+    description: Бүртгэл, нэвтрэлт, JWT authentication
   - name: Books
     description: Номын API
   - name: Authors
     description: Зохиолчийн API
   - name: Reviews
-    description: Review validation API
+    description: Review CRUD, validation болон ownership
   - name: Users
-    description: Хэрэглэгчийн API
+    description: Lab 14 хэрэглэгчийн туршилтын API
 
 paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Хэрэглэгч бүртгүүлэх
+      description: Нууц үгийг bcrypt ашиглан hash хийж хадгална. Шинэ хэрэглэгч USER эрхтэй байна.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+            example:
+              email: swagger@example.com
+              name: Swagger User
+              password: Example12345
+      responses:
+        "201":
+          description: Хэрэглэгч амжилттай бүртгэгдсэн
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisteredUser"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Хэрэглэгч нэвтрэх
+      description: Имэйл болон нууц үгийг шалгаж, 1 цагийн хүчинтэй JWT token буцаана.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+            example:
+              email: swagger@example.com
+              password: Example12345
+      responses:
+        "200":
+          description: Амжилттай нэвтэрсэн
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Нэвтэрсэн хэрэглэгчийн мэдээлэл
+      description: JWT token ашиглан хэрэглэгчийн мэдээллийг авна. passwordHash буцаахгүй.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Хэрэглэгчийн мэдээлэл
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
   /books:
     get:
       tags: [Books]
@@ -115,6 +193,9 @@ paths:
     post:
       tags: [Books]
       summary: Ном нэмэх
+      description: Нэвтэрсэн USER болон ADMIN хэрэглэгч ном нэмэх боломжтой.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -143,6 +224,8 @@ paths:
                 $ref: "#/components/schemas/Book"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -175,6 +258,9 @@ paths:
     patch:
       tags: [Books]
       summary: Номын мэдээлэл шинэчлэх
+      description: Нэвтэрсэн хэрэглэгч номын мэдээллийг шинэчилнэ.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -203,6 +289,8 @@ paths:
                 $ref: "#/components/schemas/Book"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "500":
@@ -211,13 +299,22 @@ paths:
     delete:
       tags: [Books]
       summary: Ном устгах
+      description: Зөвхөн ADMIN эрхтэй хэрэглэгч ном устгана.
+      security:
+        - bearerAuth: []
       responses:
         "204":
           description: Ном амжилттай устгагдсан
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -263,6 +360,9 @@ paths:
     post:
       tags: [Authors]
       summary: Зохиолч нэмэх
+      description: Нэвтэрсэн хэрэглэгч зохиолч нэмнэ.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -288,6 +388,8 @@ paths:
                 $ref: "#/components/schemas/Author"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "409":
           $ref: "#/components/responses/Conflict"
         "500":
@@ -322,6 +424,9 @@ paths:
     patch:
       tags: [Authors]
       summary: Зохиолчийн мэдээлэл шинэчлэх
+      description: Нэвтэрсэн хэрэглэгч зохиолчийн мэдээллийг шинэчилнэ.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -345,6 +450,8 @@ paths:
                 $ref: "#/components/schemas/Author"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -355,11 +462,18 @@ paths:
     delete:
       tags: [Authors]
       summary: Зохиолч устгах
+      description: Зөвхөн ADMIN эрхтэй хэрэглэгч зохиолч устгана.
+      security:
+        - bearerAuth: []
       responses:
         "204":
           description: Зохиолч амжилттай устгагдсан
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -416,6 +530,9 @@ paths:
     post:
       tags: [Authors]
       summary: Зохиолчид ном нэмэх
+      description: Нэвтэрсэн хэрэглэгч тухайн зохиолчид ном нэмнэ.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -440,6 +557,8 @@ paths:
                 $ref: "#/components/schemas/Book"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -447,7 +566,9 @@ paths:
     post:
       tags: [Reviews]
       summary: Review rating шалгах
-      description: Rating нь 1-5 хооронд бүхэл тоо байх ёстой. Мэдээллийг database-д хадгалахгүй.
+      description: Rating нь 1-5 хооронд бүхэл тоо байх ёстой. Database-д хадгалахгүй. JWT token шаардлагатай.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -472,6 +593,136 @@ paths:
                     $ref: "#/components/schemas/Review"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /reviews:
+    get:
+      tags: [Reviews]
+      summary: Бүх Review харах
+      description: Бүх сэтгэгдлийг үүсгэсэн огноогоор буурах дарааллаар буцаана.
+      responses:
+        "200":
+          description: Review жагсаалт
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookReview"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    post:
+      tags: [Reviews]
+      summary: Шинэ Review нэмэх
+      description: Нэвтэрсэн хэрэглэгч номд сэтгэгдэл нэмнэ. userId-г JWT token-оос авна.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookReview"
+            example:
+              rating: 5
+              bookId: 2
+              comment: Маш сонирхолтой ном.
+      responses:
+        "201":
+          description: Review амжилттай нэмэгдсэн
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookReview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /reviews/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+
+    get:
+      tags: [Reviews]
+      summary: Нэг Review харах
+      responses:
+        "200":
+          description: Review мэдээлэл
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookReview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    patch:
+      tags: [Reviews]
+      summary: Өөрийн Review засах
+      description: Зөвхөн тухайн Review-ийн эзэмшигч засах боломжтой. Бусдын Review-г засвал 403 буцаана.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBookReview"
+            example:
+              rating: 4
+              comment: Сэтгэгдлээ шинэчилсэн.
+      responses:
+        "200":
+          description: Review амжилттай шинэчлэгдсэн
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookReview"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      tags: [Reviews]
+      summary: Review устгах
+      description: Зөвхөн ADMIN эрхтэй хэрэглэгч Review устгана.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Review амжилттай устгагдсан
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalServerError"
 
@@ -479,7 +730,7 @@ paths:
     get:
       tags: [Users]
       summary: Хэрэглэгчдийн жагсаалт
-      description: Одоогоор хэрэглэгчийн өгөгдлийг database-д хадгалахгүй тул хоосон жагсаалт буцаана.
+      description: Lab 14-ийн туршилтын endpoint. Auth хэрэглэгчдийн database-тай холбогдоогүй тул хоосон жагсаалт буцаана.
       parameters:
         - name: page
           in: query
@@ -520,7 +771,7 @@ paths:
     post:
       tags: [Users]
       summary: Хэрэглэгч нэмэх
-      description: Хэрэглэгчийн мэдээллийг шалгаж хариу буцаана. Database-д хадгалахгүй.
+      description: Lab 14-ийн туршилтын endpoint. Database-д хадгалахгүй. Жинхэнэ бүртгэлд /auth/register ашиглана.
       requestBody:
         required: true
         content:
@@ -569,6 +820,13 @@ paths:
           $ref: "#/components/responses/InternalServerError"
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Login endpoint-оос авсан JWT token оруулна.
+
   responses:
     BadRequest:
       description: Хүсэлт эсвэл validation алдаа
@@ -579,6 +837,24 @@ components:
           example:
             message: price тоо байх ёстой
             field: price
+
+    Unauthorized:
+      description: Нэвтрээгүй, token буруу, хугацаа дууссан эсвэл нэвтрэх мэдээлэл буруу
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          example:
+            message: Нэвтрэх шаардлагатай
+
+    Forbidden:
+      description: Үйлдэл хийх эрхгүй
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+          example:
+            message: Эрхгүй
 
     NotFound:
       description: Өгөгдөл эсвэл хуудас олдсонгүй
@@ -618,6 +894,80 @@ components:
         field:
           type: string
           example: price
+
+    RegisterInput:
+      type: object
+      additionalProperties: false
+      required: [email, name, password]
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          format: password
+          minLength: 8
+          writeOnly: true
+          description: Хамгийн багадаа 8 тэмдэгт, UTF-8 encoding-оор 72 байтаас хэтрэхгүй.
+
+    LoginInput:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 1
+          writeOnly: true
+          description: UTF-8 encoding-оор 72 байтаас хэтрэхгүй.
+
+    RegisteredUser:
+      type: object
+      required: [id, email, name]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+
+    AuthUser:
+      type: object
+      required: [id, email, name, role, createdAt]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        role:
+          type: string
+          enum: [USER, ADMIN]
+        createdAt:
+          type: string
+          format: date-time
+
+    TokenResponse:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: 1 цагийн хүчинтэй JWT access token
+          example: header.payload.signature
 
     Book:
       type: object
@@ -695,6 +1045,72 @@ components:
           type: integer
           minimum: 1
           maximum: 5
+
+    CreateBookReview:
+      type: object
+      additionalProperties: false
+      required: [rating, bookId]
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        bookId:
+          type: integer
+          minimum: 1
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 1000
+
+    UpdateBookReview:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 1000
+
+    BookReview:
+      type: object
+      required:
+        - id
+        - rating
+        - comment
+        - createdAt
+        - updatedAt
+        - userId
+        - bookId
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        userId:
+          type: integer
+          minimum: 1
+        bookId:
+          type: integer
+          minimum: 1
 
     User:
       type: object
